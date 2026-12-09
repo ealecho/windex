@@ -270,6 +270,14 @@ public sealed partial class MainWindow : IPaneHost, ISidebarHost, IPaneDropTarge
         PaneArea.FocusContent(pane);
     }
 
+    /// <summary>Focus follows mouse: moving the pointer into another split focuses it automatically.</summary>
+    public void HoverPane(ulong pane)
+    {
+        if (!_settings.FocusFollowsMouse || !_windowActive || _dialogOpen || PalettePopup.IsOpen || _keyMode != KeyMode.Locked) return;
+        if (CurrentWindow is not { Panes.Count: > 1 } || pane == FocusedPane || IsUserTextInputFocused()) return;
+        FocusPane(pane);
+    }
+
     public void SplitPane(ulong pane, string direction) => _ = Command("split", new { pane, direction });
 
     private void SplitFocused(string direction)

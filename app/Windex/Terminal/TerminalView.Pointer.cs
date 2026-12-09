@@ -149,7 +149,11 @@ public sealed partial class TerminalView
 
     private void EndPointerGesture()
     {
-        if (_selecting) Core?.Select(Pane, RexSelectOp.Release, 0, _lastGridPoint.X, _lastGridPoint.Y);
+        if (_selecting)
+        {
+            Core?.Select(Pane, RexSelectOp.Release, 0, _lastGridPoint.X, _lastGridPoint.Y);
+            if (CopyOnSelect) Copy();
+        }
         _selecting = false;
         _mouseButton = RexMouseButton.None;
     }

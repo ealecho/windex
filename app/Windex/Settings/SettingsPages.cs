@@ -130,6 +130,8 @@ public static class SettingsPages
             Combo(["Off", "Surface", "Content", "Surface and content"], ["off", "surface", "content", "both"], S.DimInactive, v => S.Update("panes", s => s.DimInactive = v)));
         b.Card("Highlight the focused pane's edges", "An accent outline around the focused card. It is lifted and brighter either way.", "\uE7B3",
             Toggle(S.HighlightFocused, v => S.Update("panes", s => s.HighlightFocused = v)));
+        b.Card("Focus pane on mouse hover", "Moving the mouse pointer over another split focuses it automatically.", "\uE8B0",
+            Toggle(S.FocusFollowsMouse, v => S.Update("panes", s => s.FocusFollowsMouse = v)));
 
         b.Section("Tabs and sidebar");
         var icons = new Slider { Minimum = 0, Maximum = 5, StepFrequency = 1, TickFrequency = 1, TickPlacement = Microsoft.UI.Xaml.Controls.Primitives.TickPlacement.Outside, Value = S.TabIconCount, Width = 220 };

@@ -33,15 +33,20 @@ Inspired by [ealecho/little-arms](https://github.com/ealecho/little-arms) for di
   * Hides the sidebar (`Ctrl+Shift+B` exits Zen mode and re-opens the sidebar) and pane headers.
   * Removes outer workspace padding (`0px`), card borders, drop shadows, and corner radius for a true edge-to-edge terminal with `1px` hairline split dividers.
 
-### 3. Omarchy (`quattro`) Color Themes
+### 3. Omarchy (`quattro`) + TokyOLED Color Themes
 
-Ported all 24 themes from [omacom/omarchy (`quattro/themes`)](https://github.com/omacom/omarchy/tree/quattro/themes) using Omarchy's `colors.toml` + `ghostty.conf.tpl` mapping:
+Ported all 24 themes from [omacom/omarchy (`quattro/themes`)](https://github.com/omacom/omarchy/tree/quattro/themes) plus [TokyOLED](https://github.com/Justin-De-Sio/omarchy-tokyoled-theme) using Omarchy's `colors.toml` + `ghostty.conf.tpl` mapping:
 
-* **Dark (19):** Anduril Bluechip, Catppuccin, Ethereal, Everforest, Gruvbox, Hackerman, Jade Horse, Kanagawa, Last Horizon, Lumon, Matte Black, Miasma, Nord, Retro 82, Ristretto, Solitude, Starship, Tokyo Night, Vantablack
+* **Dark (20):** Anduril Bluechip, Catppuccin, Ethereal, Everforest, Gruvbox, Hackerman, Jade Horse, Kanagawa, Last Horizon, Lumon, Matte Black, Miasma, Nord, Retro 82, Ristretto, Solitude, Starship, Tokyo Night, TokyOLED, Vantablack
 * **Light (5):** Catppuccin Latte, Flexoki Light, Lupine, Rose Pine, White
 * **Default:** Rex Default (follows System / Light / Dark)
 * **Access:** Command Palette (`Ctrl+Shift+P` → **Color theme…**, with 3-color preview swatches and live filtering) or **Settings → Appearance → Color theme** (`color_theme` in `settings.json`).
 * **Live application:** Sends `set_theme` to `rexcore.dll` to recolor live panes immediately, updates `TerminalView.Theme` (selection, cursor text, scrollbar), switches Light/Dark chrome to match the theme's `mode`, and tints `RexPaneCardBrush`, `RexPaneCardInactiveBrush`, `RexGroundBrush`, and `RexPaneFocusStrokeBrush`.
+
+### 4. Focus Split on Mouse Hover & Copy on Select
+
+* **Focus pane on mouse hover:** Moving the mouse pointer over another split focuses it automatically (guarded against active mouse button drags, dialogs, Command Palette, modal key modes, and inline text inputs). Toggleable under **Settings → Appearance → Panes → Focus pane on mouse hover** (`focus_follows_mouse` in `settings.json`, on by default) or from the Command Palette.
+* **Copy on select:** Enabled by default (`copy_on_select` in `settings.json`), toggleable from both **Settings → Terminal → Clipboard** and the Command Palette, and fixed `TerminalView.EndPointerGesture()` so selections finished via pointer-capture loss also copy cleanly.
 
 ---
 

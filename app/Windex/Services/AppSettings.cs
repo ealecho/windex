@@ -33,6 +33,8 @@ public sealed class AppSettings
     public string DimInactive { get; set; } = "both";
     /// <summary>An accent outline on the focused card (Rex Mac's "Highlight active pane edges", off there too).</summary>
     public bool HighlightFocused { get; set; }
+    /// <summary>Focus a split pane automatically when the mouse pointer enters it.</summary>
+    public bool FocusFollowsMouse { get; set; } = true;
     /// <summary>always | hover | hidden</summary>
     public string PaneHeaders { get; set; } = "always";
     /// <summary>comfortable (floating glass cards) | compact (tiles in one frame, hairline dividers)</summary>
@@ -62,7 +64,7 @@ public sealed class AppSettings
     /// <summary>block | bar | underline | hollow</summary>
     public string CursorShape { get; set; } = "block";
     public bool CursorBlink { get; set; } = true;
-    public bool CopyOnSelect { get; set; }
+    public bool CopyOnSelect { get; set; } = true;
     public bool WarnMultilinePaste { get; set; } = true;
 
     // ---- Shortcuts ----

@@ -403,6 +403,24 @@ public static class OmarchyThemes
         },
         new()
         {
+            Id = "tokyoled",
+            Name = "TokyOLED",
+            IsDark = true,
+            Foreground = TerminalTheme.Hex("#a9b1d6"),
+            Background = TerminalTheme.Hex("#000000"),
+            Ground = TerminalTheme.Hex("#000000"),
+            InactiveBackground = TerminalTheme.Hex("#06070a"),
+            Accent = TerminalTheme.Hex("#7aa2f7"),
+            Cursor = TerminalTheme.Hex("#c0caf5"),
+            CursorText = TerminalTheme.Hex("#000000"),
+            SelectionBackground = TerminalTheme.Hex("#7aa2f7"),
+            SelectionForeground = TerminalTheme.Hex("#c0caf5"),
+            Palette = TerminalTheme.Palette16(
+                "#32344a", "#f7768e", "#9ece6a", "#e0af68", "#7aa2f7", "#ad8ee6", "#449dab", "#787c99",
+                "#444b6a", "#ff7a93", "#b9f27c", "#ff9e64", "#7da6ff", "#bb9af7", "#0db9d7", "#acb0d0"),
+        },
+        new()
+        {
             Id = "vantablack",
             Name = "Vantablack",
             IsDark = true,

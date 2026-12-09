@@ -20,6 +20,7 @@ namespace Windex.Panes;
 public interface IPaneHost
 {
     void FocusPane(ulong pane);
+    void HoverPane(ulong pane);
     void SplitPane(ulong pane, string direction);
     void ToggleZoom(ulong pane);
     void ClosePane(ulong pane);
@@ -93,7 +94,17 @@ public sealed partial class PaneCard : UserControl
             e.Handled = true;
             _host.ShowPaneMenu(Pane, Body, e.GetPosition(Body));
         };
-        PointerEntered += (_, _) => { _hover = true; ApplyButtons(); };
+        PointerEntered += (_, e) =>
+        {
+            _hover = true;
+            ApplyButtons();
+            if (!_renaming && e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+            {
+                var props = e.GetCurrentPoint(this).Properties;
+                if (!props.IsLeftButtonPressed && !props.IsRightButtonPressed && !props.IsMiddleButtonPressed)
+                    _host.HoverPane(Pane);
+            }
+        };
         PointerExited += (_, _) =>
         {
             _hover = false;

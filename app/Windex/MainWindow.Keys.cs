@@ -346,6 +346,8 @@ public sealed partial class MainWindow
             case "cycle-focus": CycleFocus(+1); return true;
             case "cycle-focus-back": CycleFocus(-1); return true;
             case "rename-pane": BeginRenamePane(); return true;
+            case "toggle-focus-hover": _settings.Update("panes", s => s.FocusFollowsMouse = !s.FocusFollowsMouse); return true;
+            case "toggle-copy-on-select": _settings.Update("terminal", s => s.CopyOnSelect = !s.CopyOnSelect); return true;
             case "rename-session": _ = BeginRenameSessionAsync(); return true;
             case "close-session":
                 if (CurrentHost is not { } kh || CurrentSession is not { } ks) return false;

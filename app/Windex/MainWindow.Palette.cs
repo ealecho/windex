@@ -195,6 +195,8 @@ public sealed partial class MainWindow : IPaletteSource
                 Cmd("Balance panes", "\uE9A6", "balance-panes", multi),
                 Cmd("Find in terminal…", "\uE721", "find", pane),
                 Cmd("Rename pane…", "\uE8AC", "rename-pane", pane),
+                Cmd(_settings.FocusFollowsMouse ? "Disable focus pane on hover" : "Enable focus pane on hover", "\uE8B0", "toggle-focus-hover"),
+                Cmd(_settings.CopyOnSelect ? "Disable copy on select" : "Enable copy on select", "\uE8C8", "toggle-copy-on-select"),
                 Cmd("Close pane…", "\uE711", "close-pane", pane),
             ]),
             new("Host", null,
