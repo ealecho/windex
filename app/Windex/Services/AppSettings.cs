@@ -20,6 +20,8 @@ public sealed class AppSettings
     // ---- Appearance ----
     /// <summary>system | light | dark</summary>
     public string Theme { get; set; } = "system";
+    /// <summary>"default" (Rex Dusk/Dawn) or an Omarchy theme id (e.g. "tokyo-night").</summary>
+    public string ColorTheme { get; set; } = "default";
     /// <summary>mica-alt | mica | acrylic | solid</summary>
     public string Material { get; set; } = "mica-alt";
     /// <summary>Acrylic only, 40–100.</summary>
@@ -42,6 +44,7 @@ public sealed class AppSettings
     /// <summary>left | right</summary>
     public string SidebarPosition { get; set; } = "left";
     public bool SidebarOpen { get; set; } = true;
+    public bool ZenMode { get; set; }
     public double SidebarWidth { get; set; } = 260;
     /// <summary>snappy | natural | off</summary>
     public string Animations { get; set; } = "snappy";
@@ -64,6 +67,7 @@ public sealed class AppSettings
 
     // ---- Shortcuts ----
     public bool CtrlKSwitcher { get; set; }
+    public bool ZellijKeybinds { get; set; } = true;
 
     // ---- Notifications ----
     public bool NotifyNeedsInput { get; set; } = true;

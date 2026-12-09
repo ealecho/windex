@@ -5,6 +5,7 @@ using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Windex.Shell;
+using Windex.Terminal;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 
@@ -55,15 +56,18 @@ public static class WindowMaterial
                 if (window.SystemBackdrop is not MicaBackdrop { Kind: MicaKind.BaseAlt }) window.SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt };
                 break;
         }
-        ApplyBrushes(material, settings.GlassOpacity);
+        var custom = TerminalTheme.CustomById(settings.ColorTheme);
+        ApplyBrushes(material, settings.GlassOpacity, custom);
     }
+
+    private static readonly Dictionary<string, Color> DefaultFocusStroke = new();
 
     /// <summary>
     /// Swap the material-dependent brush colours in Themes/Rex.xaml (both themes). As on Rex Mac,
     /// cards are a lighter glass than the ground they float on: the focused card nearly opaque so
     /// its text stays crisp, the others thinner so the ground's tint reads through them.
     /// </summary>
-    private static void ApplyBrushes(string material, double glassOpacity)
+    private static void ApplyBrushes(string material, double glassOpacity, TerminalTheme? custom)
     {
         // Glass opacity thins the inactive cards fully (0.55×–1×) but the focused one only a little
         // (0.8×–1×), so the pane being read stays crisp over a busy desktop.
@@ -71,23 +75,55 @@ public static class WindowMaterial
         double factor = 0.55 + t * 0.45, focusFactor = 0.8 + t * 0.2;
         foreach (var (theme, dark) in new[] { ("Light", false), ("Dark", true) })
         {
-            var (focused, inactive, ground) = material switch
+            string focused, inactive, ground;
+            if (custom is not null && custom.IsDark == dark)
             {
-                "acrylic" => dark
-                    ? (Scale("#DB2B2A31", focusFactor), Scale("#8C2B2A31", factor), "#00000000")
-                    : (Scale("#F2FFFFFF", focusFactor), Scale("#8CFFFFFF", factor), "#00000000"),
-                "solid" => dark ? ("#FF2B2A31", "#FF26252B", "#FF1C1C1E") : ("#FFFFFFFF", "#FFF9F9FA", "#FFF0EFF2"),
-                _ => dark ? ("#EB2B2A31", "#AD2B2A31", "#00000000") : ("#F2FFFFFF", "#ADFFFFFF", "#00000000"),
-            };
+                var bg = custom.Background;
+                var inBg = custom.InactiveBackground ?? bg;
+                var gr = custom.Ground ?? inBg;
+                (focused, inactive, ground) = material switch
+                {
+                    "acrylic" => (WithAlpha(bg, (byte)Math.Round((dark ? 0xDB : 0xF2) * focusFactor)), WithAlpha(inBg, (byte)Math.Round(0x96 * factor)), "#00000000"),
+                    "solid" => (WithAlpha(bg, 0xFF), WithAlpha(inBg, 0xFF), WithAlpha(gr, 0xFF)),
+                    _ => (WithAlpha(bg, dark ? (byte)0xEB : (byte)0xF2), WithAlpha(inBg, (byte)0xB8), "#00000000"),
+                };
+            }
+            else
+            {
+                (focused, inactive, ground) = material switch
+                {
+                    "acrylic" => dark
+                        ? (Scale("#DB2B2A31", focusFactor), Scale("#8C2B2A31", factor), "#00000000")
+                        : (Scale("#F2FFFFFF", focusFactor), Scale("#8CFFFFFF", factor), "#00000000"),
+                    "solid" => dark ? ("#FF2B2A31", "#FF26252B", "#FF1C1C1E") : ("#FFFFFFFF", "#FFF9F9FA", "#FFF0EFF2"),
+                    _ => dark ? ("#EB2B2A31", "#AD2B2A31", "#00000000") : ("#F2FFFFFF", "#ADFFFFFF", "#00000000"),
+                };
+            }
             Set(theme, "RexPaneCardBrush", focused);
             Set(theme, "RexPaneCardInactiveBrush", inactive);
             Set(theme, "RexGroundBrush", ground);
+            SetFocusStroke(theme, custom is not null && custom.IsDark == dark ? custom.Accent : null);
         }
+
+        static string WithAlpha(Color c, byte a) => $"#{a:X2}{c.R:X2}{c.G:X2}{c.B:X2}";
 
         static string Scale(string hex, double factor)
         {
             var c = ColorMath.Hex(hex);
             return $"#{(byte)Math.Round(c.A * factor):X2}{c.R:X2}{c.G:X2}{c.B:X2}";
+        }
+    }
+
+    private static void SetFocusStroke(string theme, Color? accent)
+    {
+        foreach (var dict in Application.Current.Resources.MergedDictionaries)
+        {
+            if (dict.ThemeDictionaries.TryGetValue(theme, out var t) && t is ResourceDictionary themed
+                && themed.TryGetValue("RexPaneFocusStrokeBrush", out var v) && v is SolidColorBrush brush)
+            {
+                if (!DefaultFocusStroke.ContainsKey(theme)) DefaultFocusStroke[theme] = brush.Color;
+                brush.Color = accent ?? DefaultFocusStroke[theme];
+            }
         }
     }
 

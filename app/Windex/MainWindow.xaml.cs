@@ -47,8 +47,8 @@ public sealed partial class MainWindow : Window
     private bool _refocusPane;
     /// <summary>The last focus_pane sent and when, so one click does not send it several times.</summary>
     private (ulong Pane, DateTime At)? _focusRequest;
-    /// <summary>The terminal theme last declared to the core (dark or light), if any.</summary>
-    private bool? _declaredDark;
+    /// <summary>The terminal theme last declared to the core, if any.</summary>
+    private string? _declaredThemeKey;
     private InfoBar? _fontNotice;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _fontNoticeTimer;
     private readonly Taskbar _taskbar;
@@ -99,7 +99,7 @@ public sealed partial class MainWindow : Window
         DeclareTerminalTheme();
         ApplyPaneStyle();
         ApplyMaterial();
-        ApplySidebarLayout(animate: false);
+        ApplyChrome();
         OnModel(_core.Model);
         _ = _core.CommandAsync("discover");
     }
@@ -128,6 +128,7 @@ public sealed partial class MainWindow : Window
         bool active = e.WindowActivationState != WindowActivationState.Deactivated;
         if (active == _windowActive) return;
         _windowActive = active;
+        if (!active) SetKeyMode(KeyMode.Locked);
         SyncAppFocus();
         PaintTitleButtons();
         if (active && CurrentSession is { } s && CurrentWindow is { } w) App.Notifications.Withdraw(s.Id, w.Id);
@@ -143,26 +144,32 @@ public sealed partial class MainWindow : Window
 
     private void ApplyTheme()
     {
-        Root.RequestedTheme = _settings.Theme switch
-        {
-            "light" => ElementTheme.Light,
-            "dark" => ElementTheme.Dark,
-            _ => ElementTheme.Default,
-        };
+        var custom = Windex.Terminal.TerminalTheme.CustomById(_settings.ColorTheme);
+        Root.RequestedTheme = custom is not null
+            ? (custom.IsDark ? ElementTheme.Dark : ElementTheme.Light)
+            : _settings.Theme switch
+            {
+                "light" => ElementTheme.Light,
+                "dark" => ElementTheme.Dark,
+                _ => ElementTheme.Default,
+            };
         ThemeLookup.Theme = Root.ActualTheme;
         ApplyCaptionColors();
+        PaintTitleButtons();
     }
 
     /// <summary>
-    /// Declare Rex Dusk (dark) or Rex Dawn (light) to the core, which passes it to the server for
-    /// the panes this window owns; the server applies it to the terminal, and frames carry it back.
+    /// Declare the active terminal theme (custom Omarchy theme, or Rex Dusk / Rex Dawn) to the core,
+    /// which passes it to the server for the panes this window owns; frames carry it back.
     /// </summary>
     private void DeclareTerminalTheme()
     {
         bool dark = Root.ActualTheme == ElementTheme.Dark;
-        if (_declaredDark == dark) return;
-        _declaredDark = dark;
-        _ = _core.CommandAsync("set_theme", new { theme = Windex.Terminal.TerminalTheme.ForAppTheme(dark).ToCoreTheme() });
+        var theme = Windex.Terminal.TerminalTheme.Resolve(_settings.ColorTheme, dark);
+        string key = $"{theme.Id}:{(dark ? "dark" : "light")}";
+        if (_declaredThemeKey == key) return;
+        _declaredThemeKey = key;
+        _ = _core.CommandAsync("set_theme", new { theme = theme.ToCoreTheme() });
     }
 
     /// <summary>Ctrl+= / Ctrl+- / Ctrl+0 and Ctrl+wheel: terminal font size, with one notice that updates in place.</summary>
@@ -220,17 +227,19 @@ public sealed partial class MainWindow : Window
     {
         switch (key)
         {
-            case "theme": ApplyTheme(); break;
+            case "theme": ApplyTheme(); ApplyMaterial(); DeclareTerminalTheme(); break;
             case "material" or "tint": ApplyMaterial(); break;
             case "sidebar": ApplySidebarLayout(animate: true); break;
             case "panes": ApplyPaneStyle(); break;
+            case "zen": ApplyChrome(); break;
+            case "shortcuts": if (!_settings.ZellijKeybinds) SetKeyMode(KeyMode.Locked); break;
         }
         Render();
     }
 
-    /// <summary>Comfortable: glass cards 8 epx apart. Compact: one frame of tiles with hairline gutters.</summary>
+    /// <summary>Comfortable: glass cards 8 epx apart. Compact/Zen: hairline 1 epx gutters.</summary>
     private void ApplyPaneStyle() =>
-        PaneGeometry.Gap = _settings.PaneStyle == "compact" ? PaneGeometry.CompactGap : PaneGeometry.CardGap;
+        PaneGeometry.Gap = _settings.ZenMode || _settings.PaneStyle == "compact" ? PaneGeometry.CompactGap : PaneGeometry.CardGap;
 
     // ------------------------------------------------------------------ model
 
@@ -385,8 +394,9 @@ public sealed partial class MainWindow : Window
             WindowActive: _windowActive,
             DimMode: ThemeLookup.HighContrast ? "off" : _settings.DimInactive,
             Highlight: _settings.HighlightFocused,
-            ShowHeaders: _settings.PaneHeaders != "hidden",
-            Animate: Motion.Enabled));
+            ShowHeaders: !_settings.ZenMode && _settings.PaneHeaders != "hidden",
+            Animate: Motion.Enabled,
+            ZenMode: _settings.ZenMode));
     }
 
     /// <summary>
@@ -626,6 +636,15 @@ public sealed partial class MainWindow : Window
     /// <summary>Docked: the pane area takes its final width at once; only the sidebar's visual slides.</summary>
     private void ApplySidebarLayout(bool animate)
     {
+        if (_settings.ZenMode)
+        {
+            _overlayOpen = false;
+            LeftColumn.Width = new GridLength(0);
+            RightColumn.Width = new GridLength(0);
+            SidebarHost.Visibility = Visibility.Collapsed;
+            RenderAddHostTip();
+            return;
+        }
         bool right = _settings.SidebarPosition == "right";
         bool overlay = SidebarIsOverlay;
         bool open = overlay ? _overlayOpen : _settings.SidebarOpen;
@@ -717,6 +736,11 @@ public sealed partial class MainWindow : Window
 
     public void ToggleSidebar()
     {
+        if (_settings.ZenMode)
+        {
+            _settings.Update("zen", s => { s.ZenMode = false; s.SidebarOpen = true; });
+            return;
+        }
         if (SidebarIsOverlay) _overlayOpen = !_overlayOpen;
         else _settings.SidebarOpen = !_settings.SidebarOpen;
         _settings.Save();

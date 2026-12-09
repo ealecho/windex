@@ -22,6 +22,7 @@ public sealed partial class MainWindow
     private bool _syncingTabs;
     private RectInt32[] _passthrough = [];
     private bool _fullScreen;
+    private bool _titleBarCollapsed;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _revealTimer;
 
     private void SetupTitleBar()
@@ -413,16 +414,57 @@ public sealed partial class MainWindow
         RenderIdentityChip(CurrentHost, CurrentSession);
     }
 
-    // ------------------------------------------------------------------ full screen (§3.6)
+    // ------------------------------------------------------------------ full screen & zen mode (§3.6)
 
     public void ToggleFullScreen()
     {
         _fullScreen = !_fullScreen;
         AppWindow.SetPresenter(_fullScreen ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
-        TitleRowDefinition.Height = new GridLength(_fullScreen ? 0 : 48);
+        ApplyChrome();
+    }
+
+    public void ToggleZenMode()
+    {
+        _settings.Update("zen", s => s.ZenMode = !s.ZenMode);
+    }
+
+    private void ApplyChrome()
+    {
+        bool zen = _settings.ZenMode;
+        bool hideTitleBar = _fullScreen || zen;
         HideTitleOverlay();
-        TitleRow.Visibility = _fullScreen ? Visibility.Collapsed : Visibility.Visible;
-        FullScreenHotZone.Visibility = _fullScreen ? Visibility.Visible : Visibility.Collapsed;
+        TitleRow.Visibility = hideTitleBar ? Visibility.Collapsed : Visibility.Visible;
+        FullScreenHotZone.Visibility = _fullScreen && !zen ? Visibility.Visible : Visibility.Collapsed;
+        if (hideTitleBar != _titleBarCollapsed)
+        {
+            _titleBarCollapsed = hideTitleBar;
+            if (hideTitleBar)
+            {
+                AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Collapsed;
+            }
+            else
+            {
+                ExtendsContentIntoTitleBar = true;
+                AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+                SetTitleBar(TitleRow);
+                if (!_fullScreen) Native.RefreshWindowFrame(Hwnd);
+            }
+        }
+        InfoBars.Margin = zen ? new Thickness(0) : new Thickness(8, 4, 8, 0);
+        ApplyPaneStyle();
+        ApplySidebarLayout(animate: false);
+        Root.InvalidateMeasure();
+        Body.InvalidateMeasure();
+        PaneArea.InvalidateMeasure();
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            Root.InvalidateMeasure();
+            Body.InvalidateMeasure();
+            PaneArea.InvalidateMeasure();
+            Root.UpdateLayout();
+            UpdateDragRegions();
+            UpdateTabTrack();
+        });
     }
 
     private void FullScreenHotZone_PointerEntered(object sender, PointerRoutedEventArgs e)

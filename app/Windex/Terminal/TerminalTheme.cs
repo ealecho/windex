@@ -10,9 +10,13 @@ namespace Windex.Terminal;
 
 public sealed record TerminalTheme
 {
+    public string Id { get; init; } = "default";
     public required string Name { get; init; }
     public required Color Foreground { get; init; }
     public required Color Background { get; init; }
+    public Color? Ground { get; init; }
+    public Color? InactiveBackground { get; init; }
+    public Color? Accent { get; init; }
     public required Color Cursor { get; init; }
     /// <summary>Text drawn under a filled block cursor.</summary>
     public required Color CursorText { get; init; }
@@ -55,6 +59,14 @@ public sealed record TerminalTheme
 
     public static TerminalTheme ForAppTheme(bool dark) => dark ? RexDusk : RexDawn;
 
+    public static TerminalTheme? CustomById(string? id) =>
+        string.IsNullOrWhiteSpace(id) || id == "default"
+            ? null
+            : OmarchyThemes.All.FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    public static TerminalTheme Resolve(string? id, bool appDark) =>
+        CustomById(id) ?? ForAppTheme(appDark);
+
     /// <summary>The <c>set_theme</c> command's <c>theme</c> object (docs/contract.md).</summary>
     public Dictionary<string, object> ToCoreTheme() => new()
     {
@@ -90,5 +102,5 @@ public sealed record TerminalTheme
 
     private static string ToXParse(Color c) => $"rgb:{c.R:x2}/{c.G:x2}/{c.B:x2}";
 
-    private static Color[] Palette16(params string[] hex) => hex.Select(Hex).ToArray();
+    public static Color[] Palette16(params string[] hex) => hex.Select(Hex).ToArray();
 }

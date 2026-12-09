@@ -23,10 +23,12 @@ public readonly record struct KeyChord(VirtualKeyModifiers Modifiers, VirtualKey
     private static string KeyName(VirtualKey key) => key switch
     {
         (VirtualKey)188 => ",",
+        (VirtualKey)191 => "/",
         (VirtualKey)219 => "[",
         (VirtualKey)221 => "]",
         (VirtualKey)187 => "Plus",
         (VirtualKey)189 => "Minus",
+        VirtualKey.Space => "Space",
         VirtualKey.Enter => "Enter",
         VirtualKey.Left => "Left",
         VirtualKey.Right => "Right",
@@ -74,6 +76,7 @@ public static class Shortcuts
         new("prev-session", "Sessions", "Previous session", [K(C | S, 219)]),
         new("palette", "App", "Command palette", [K(C | S, VirtualKey.P)]),
         new("toggle-sidebar", "Window", "Toggle sidebar", [K(C | S, VirtualKey.B)]),
+        new("zen-mode", "Window", "Zen mode", [K(C | A, 191)]),
         new("activity", "Window", "Activity", [K(C | S, VirtualKey.A)]),
         new("fullscreen", "Window", "Full screen", [K(VirtualKeyModifiers.None, VirtualKey.F11), K(A, VirtualKey.Enter)]),
         new("cycle-focus", "Navigation", "Move focus to the next area", [K(C, VirtualKey.F6)]),
@@ -86,6 +89,10 @@ public static class Shortcuts
     ];
 
     private static readonly KeyChord CtrlK = new(C, VirtualKey.K);
+    private static readonly KeyChord ShiftLeft = new(S, VirtualKey.Left);
+    private static readonly KeyChord ShiftRight = new(S, VirtualKey.Right);
+    private static readonly KeyChord AltShiftH = new(A | S, VirtualKey.H);
+    private static readonly KeyChord AltShiftL = new(A | S, VirtualKey.L);
 
     public static ShortcutDef? Get(string id) => All.FirstOrDefault(s => s.Id == id);
 
@@ -95,13 +102,18 @@ public static class Shortcuts
     public static KeyChord? Primary(string id) => Get(id) is { Keys.Length: > 0 } s ? s.Keys[0] : null;
 
     /// <summary>The action bound to a key press, if any.</summary>
-    public static string? Match(VirtualKeyModifiers modifiers, VirtualKey key, bool ctrlKSwitcher)
+    public static string? Match(VirtualKeyModifiers modifiers, VirtualKey key, bool ctrlKSwitcher, bool zellijKeybinds = false)
     {
         // Left/right variants and numpad +/- map onto the table's keys.
         if (key == VirtualKey.Add) key = (VirtualKey)187;
         if (key == VirtualKey.Subtract) key = (VirtualKey)189;
         var chord = new KeyChord(modifiers & (C | S | A), key);
         if (ctrlKSwitcher && chord == CtrlK) return "switch-session";
+        if (zellijKeybinds)
+        {
+            if (chord == ShiftLeft || chord == AltShiftH) return "prev-tab";
+            if (chord == ShiftRight || chord == AltShiftL) return "next-tab";
+        }
         foreach (var s in All)
             foreach (var k in s.Keys)
                 if (k == chord) return s.Id;

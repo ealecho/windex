@@ -200,6 +200,13 @@ public sealed partial class MainWindow : IPaneHost, ISidebarHost, IPaneDropTarge
         if (index != window.Index) await Command("move_tab", new { host = hostId, session = sessionId, window = windowId, index });
     }
 
+    private bool MoveCurrentTab(int delta)
+    {
+        if (CurrentHost is not { } host || CurrentSession is not { } session || CurrentWindow is not { } window) return false;
+        _ = MoveTabAsync(host.Id, session.Id, window.Id, delta);
+        return true;
+    }
+
     private void CycleTab(int delta)
     {
         if (CurrentHost is not { } host || CurrentSession is not { Windows.Count: > 1 } session || CurrentWindow is not { } window) return;
@@ -298,6 +305,30 @@ public sealed partial class MainWindow : IPaneHost, ISidebarHost, IPaneDropTarge
     {
         if (FocusedPane is not { } pane || !PaneArea.HasNeighbor(pane, direction)) return false;
         _ = Command("focus_direction", new { pane, direction }, quiet: true);
+        return true;
+    }
+
+    /// <summary>Move focus to the next pane in the current tab.</summary>
+    private bool FocusNextPane()
+    {
+        if (CurrentWindow is not { Panes.Count: > 1 } window) return false;
+        var panes = window.Panes;
+        int at = FocusedPane is { } cur ? panes.ToList().FindIndex(p => p.Pane == cur) : -1;
+        FocusPane(panes[(at + 1) % panes.Count].Pane);
+        return true;
+    }
+
+    /// <summary>Scroll the focused terminal pane (Zellij scroll mode).</summary>
+    private bool ScrollFocused(RexScrollOp op, long delta = 0, bool pages = false, bool halfPage = false)
+    {
+        if (FocusedPane is not { } pane || !PaneArea.IsShown(pane) || PaneArea.Card(pane)?.PaneContent is not TerminalView view) return false;
+        if (op == RexScrollOp.Delta && (pages || halfPage))
+        {
+            int rows = Math.Max(1, view.GridSize.Rows);
+            int step = halfPage ? Math.Max(1, rows / 2) : Math.Max(1, rows - 1);
+            delta *= step;
+        }
+        view.ScrollViewport(op, delta);
         return true;
     }
 

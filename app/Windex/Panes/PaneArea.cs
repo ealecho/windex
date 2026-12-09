@@ -19,7 +19,7 @@ using Windows.Storage;
 namespace Windex.Panes;
 
 /// <summary>Look-and-feel inputs that come from settings and window state.</summary>
-public readonly record struct PaneAreaOptions(bool WindowActive, string DimMode, bool Highlight, bool ShowHeaders, bool Animate);
+public readonly record struct PaneAreaOptions(bool WindowActive, string DimMode, bool Highlight, bool ShowHeaders, bool Animate, bool ZenMode = false);
 
 /// <summary>What a drop of files on a pane would do: upload to it (Title "Upload to dasher", Detail its folder), or why not.</summary>
 public readonly record struct DropOffer(bool Accepts, string Title, string? Detail);
@@ -52,6 +52,7 @@ public sealed partial class PaneArea : Panel
     private WindowModel? _window;
     private PaneGeometry _geometry = new();
     private bool _animate = true;
+    private bool _zenMode;
     private IPaneDropTarget? _dropTarget;
     private readonly Grid _dropOverlay;
     private readonly FontFamily _pathFont = new("Cascadia Mono, Consolas");
@@ -83,7 +84,7 @@ public sealed partial class PaneArea : Panel
         _dropTarget = host as IPaneDropTarget;
         App.Settings.Changed += (_, key) =>
         {
-            if (key != "terminal") return;
+            if (key is not ("terminal" or "theme")) return;
             foreach (var card in _cards.Values)
                 if (card.PaneContent is TerminalView view) ApplySettings(view);
         };
@@ -110,6 +111,7 @@ public sealed partial class PaneArea : Panel
         view.TerminalLineHeight = s.TerminalLineHeight;
         view.CursorBlinks = s.CursorBlink;
         view.CopyOnSelect = s.CopyOnSelect;
+        view.Theme = TerminalTheme.CustomById(s.ColorTheme);
         view.DefaultCursorShape = s.CursorShape switch
         {
             "bar" => Interop.RexCursorShape.Bar,
@@ -181,10 +183,12 @@ public sealed partial class PaneArea : Panel
                 DimMode: options.DimMode,
                 Highlight: options.Highlight,
                 ShowHeader: options.ShowHeaders,
-                Animate: options.Animate));
+                Animate: options.Animate,
+                Zen: options.ZenMode));
         }
 
         _animate = options.Animate;
+        _zenMode = options.ZenMode;
         SyncSplitters(window);
         Relayout();
         RunTestDrop();
@@ -614,7 +618,8 @@ public sealed partial class PaneArea : Panel
     {
         double w = double.IsInfinity(availableSize.Width) ? 0 : availableSize.Width;
         double h = double.IsInfinity(availableSize.Height) ? 0 : availableSize.Height;
-        var area = new Rect(Padding, Padding, Math.Max(0, w - 2 * Padding), Math.Max(0, h - 2 * Padding));
+        double pad = _zenMode ? 0 : Padding;
+        var area = new Rect(pad, pad, Math.Max(0, w - 2 * pad), Math.Max(0, h - 2 * pad));
         _geometry = PaneGeometry.Compute(_window?.Layout, area, _window?.ZoomedPane, _overrides);
         foreach (var card in _cards.Values)
             card.Measure(_geometry.Panes.TryGetValue(card.Pane, out var r) ? new Size(r.Width, r.Height) : new Size(0, 0));
@@ -629,7 +634,8 @@ public sealed partial class PaneArea : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var area = new Rect(Padding, Padding, Math.Max(0, finalSize.Width - 2 * Padding), Math.Max(0, finalSize.Height - 2 * Padding));
+        double pad = _zenMode ? 0 : Padding;
+        var area = new Rect(pad, pad, Math.Max(0, finalSize.Width - 2 * pad), Math.Max(0, finalSize.Height - 2 * pad));
         _geometry = PaneGeometry.Compute(_window?.Layout, area, _window?.ZoomedPane, _overrides);
         foreach (var card in _cards.Values)
             card.Arrange(_geometry.Panes.TryGetValue(card.Pane, out var r) ? r : new Rect(0, 0, 0, 0));

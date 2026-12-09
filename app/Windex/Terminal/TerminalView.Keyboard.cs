@@ -33,6 +33,19 @@ public sealed partial class TerminalView
 {
     private const VirtualKey ImeProcessKey = (VirtualKey)229, PacketKey = (VirtualKey)231;
 
+    /// <summary>True while the window is in a modal keybinding state (e.g. Zellij prefix/resize/scroll).</summary>
+    public static bool SuppressTextInput { get; set; }
+    private static bool s_swallowNextChar;
+    private static int s_swallowGen;
+
+    /// <summary>Drop the WM_CHAR produced by a key already consumed in PreviewKeyDown.</summary>
+    public static void SwallowNextChar(Microsoft.UI.Dispatching.DispatcherQueue queue)
+    {
+        s_swallowNextChar = true;
+        int gen = ++s_swallowGen;
+        queue.TryEnqueue(() => { if (s_swallowGen == gen) s_swallowNextChar = false; });
+    }
+
     private readonly TextBox _input;
     /// <summary>Codes whose press reached the core; only those get a release.</summary>
     private readonly HashSet<string> _pressed = new();
@@ -253,6 +266,12 @@ public sealed partial class TerminalView
     {
         if (_composing || _clearingInput) return;
         args.Cancel = true;
+        if (SuppressTextInput) return;
+        if (s_swallowNextChar)
+        {
+            s_swallowNextChar = false;
+            return;
+        }
         string old = sender.Text, now = args.NewText;
         string inserted = now.StartsWith(old, StringComparison.Ordinal) ? now[old.Length..] : now;
         // Injected text can arrive one UTF-16 unit at a time: hold a high surrogate for its partner.

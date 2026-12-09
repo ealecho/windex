@@ -34,7 +34,7 @@ public interface IPaneHost
 /// <summary>How a card should look right now.</summary>
 public readonly record struct PaneCardState(
     bool Focused, bool Single, bool Zoomed, bool WindowActive,
-    string DimMode, bool Highlight, bool ShowHeader, bool Animate);
+    string DimMode, bool Highlight, bool ShowHeader, bool Animate, bool Zen = false);
 
 public sealed partial class PaneCard : UserControl
 {
@@ -102,7 +102,7 @@ public sealed partial class PaneCard : UserControl
             if (!_renaming) RevealHeader(false);
         };
         SizeChanged += (_, _) => ApplyButtonFit();
-        LayoutUpdated += (_, _) => { if (_compact) ApplyCorners(CompactCorners()); };
+        LayoutUpdated += (_, _) => { if (_compact && !_state.Zen) ApplyCorners(CompactCorners()); };
         ActualThemeChanged += (_, _) => { ApplyHeaderSurface(); ApplyLook(); };
     }
 
@@ -156,21 +156,23 @@ public sealed partial class PaneCard : UserControl
         else Progress.Visibility = Visibility.Collapsed;
 
         double headerHeight = _compact ? CompactHeaderHeight : HeaderHeight;
-        _headerShown = state.ShowHeader;
+        _headerShown = !state.Zen && state.ShowHeader;
         HeaderRow.Height = new GridLength(_headerShown && !_floating ? headerHeight : 0);
         HeaderSurface.Height = headerHeight;
         HeaderSurface.Visibility = _headerShown ? Visibility.Visible : Visibility.Collapsed;
         Grid.SetRow(HeaderSurface, _floating ? 1 : 0);
         HeaderSurface.VerticalAlignment = VerticalAlignment.Top;
         if (PaneContent is Control content)
-            content.Padding = new Thickness(PadX, _headerShown && !_floating ? PadTopUnderHeader : PadTop, PadX, PadBottom);
+            content.Padding = state.Zen
+                ? new Thickness(4, 2, 4, 2)
+                : new Thickness(PadX, _headerShown && !_floating ? PadTopUnderHeader : PadTop, PadX, PadBottom);
 
         Card.BackgroundTransition = state.Animate ? new BrushTransition { Duration = Motion.Duration(Motion.Fast) } : null;
         Dim.OpacityTransition = state.Animate ? new ScalarTransition { Duration = Motion.Duration(Motion.Fast) } : null;
         Buttons.OpacityTransition = state.Animate ? new ScalarTransition { Duration = Motion.Duration(Motion.Faster) } : null;
         HeaderSurface.OpacityTransition = state.Animate ? new ScalarTransition { Duration = Motion.Duration(Motion.Faster) } : null;
 
-        ApplyCorners(_compact ? CompactCorners() : new CornerRadius(Radius), force: true);
+        ApplyCorners(state.Zen ? new CornerRadius(0) : _compact ? CompactCorners() : new CornerRadius(Radius), force: true);
         ApplyHeaderSurface();
         if (_floating && !wasFloating) RevealHeader(_renaming);
         ApplyLook();
@@ -190,7 +192,13 @@ public sealed partial class PaneCard : UserControl
         bool dimContent = distinguish && !s.Focused && s.DimMode is "content" or "both";
         Card.Background = ThemeLookup.Brush(this, dimSurface ? "RexPaneCardInactiveBrush" : "RexPaneCardBrush");
         bool accent = distinguish && s.Focused && s.Highlight && s.WindowActive;
-        if (_compact)
+        if (s.Zen)
+        {
+            Card.BorderThickness = new Thickness(0);
+            FocusLine.Visibility = Visibility.Collapsed;
+            _shadow.Show(lifted: false, dark: ActualTheme == ElementTheme.Dark, animate: s.Animate);
+        }
+        else if (_compact)
         {
             // One frame of tiles: hairline gutters, no strokes or lift; focus is an accent top line.
             Card.BorderThickness = new Thickness(0);

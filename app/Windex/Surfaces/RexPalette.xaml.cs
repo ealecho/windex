@@ -13,7 +13,7 @@ using Windows.System;
 
 namespace Windex.Surfaces;
 
-public enum PaletteMode { Switcher, Commands }
+public enum PaletteMode { Switcher, Commands, Themes }
 
 public sealed record PaletteItem(string Label, Action Invoke)
 {
@@ -28,6 +28,8 @@ public sealed record PaletteItem(string Label, Action Invoke)
     public string? Glyph { get; init; }
     /// <summary>Authored path resource key (split icons).</summary>
     public string? PathKey { get; init; }
+    /// <summary>Theme color preview dots (background, foreground, accent).</summary>
+    public Windows.UI.Color[]? Swatch { get; init; }
     public KeyChord? Keys { get; init; }
     public bool Enabled { get; init; } = true;
     public bool Current { get; init; }
@@ -81,11 +83,20 @@ public sealed partial class RexPalette : UserControl
     private void SetMode(PaletteMode mode)
     {
         _mode = mode;
-        Query.PlaceholderText = mode == PaletteMode.Switcher ? "Switch session, or type a name to create one" : "Type a command";
+        Query.PlaceholderText = mode switch
+        {
+            PaletteMode.Switcher => "Switch session, or type a name to create one",
+            PaletteMode.Themes => "Choose a color theme",
+            _ => "Type a command",
+        };
         Hints.Children.Clear();
-        foreach (var (keys, label) in mode == PaletteMode.Switcher
-                     ? new[] { (new[] { "Enter" }, "Open"), (new[] { "Ctrl", "Enter" }, "Create"), (new[] { "Esc" }, "Close") }
-                     : new[] { (new[] { "Enter" }, "Run"), (new[] { "Esc" }, "Close") })
+        var items = mode switch
+        {
+            PaletteMode.Switcher => new[] { (new[] { "Enter" }, "Open"), (new[] { "Ctrl", "Enter" }, "Create"), (new[] { "Esc" }, "Close") },
+            PaletteMode.Themes => new[] { (new[] { "Enter" }, "Apply"), (new[] { "Backspace" }, "Back"), (new[] { "Esc" }, "Close") },
+            _ => new[] { (new[] { "Enter" }, "Run"), (new[] { "Esc" }, "Close") },
+        };
+        foreach (var (keys, label) in items)
         {
             var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
             foreach (var k in keys) hint.Children.Add(Keycap(k));
@@ -177,6 +188,8 @@ public sealed partial class RexPalette : UserControl
             case VirtualKey.Escape: CloseRequested?.Invoke(this, EventArgs.Empty); e.Handled = true; break;
             case VirtualKey.Back when _mode == PaletteMode.Commands && Query.Text.Length == 0:
                 SetMode(PaletteMode.Switcher); Rebuild(); e.Handled = true; break;
+            case VirtualKey.Back when _mode == PaletteMode.Themes && Query.Text.Length == 0:
+                SetMode(PaletteMode.Commands); Rebuild(); e.Handled = true; break;
             case VirtualKey.Enter when ctrl:
                 var create = List.Items.OfType<ListViewItem>().Select(i => i.Tag).OfType<PaletteItem>().FirstOrDefault(i => i.IsCreate);
                 if (create is not null) Run(create);
@@ -222,7 +235,20 @@ public sealed partial class RexPalette : UserControl
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
 
         FrameworkElement icon;
-        if (p.IconKey is not null)
+        if (p.Swatch is { Length: > 0 } swatch)
+        {
+            var strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var c in swatch)
+                strip.Children.Add(new Border
+                {
+                    Width = 10, Height = 10, CornerRadius = new CornerRadius(5),
+                    Background = new SolidColorBrush(c),
+                    BorderBrush = ThemeLookup.Brush(this, "RexPaneStrokeBrush"),
+                    BorderThickness = new Thickness(1),
+                });
+            icon = new Border { Child = strip, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+        }
+        else if (p.IconKey is not null)
             icon = new ProgramTile { IconKey = p.IconKey, Program = p.Program, TileSize = 20, Badge = p.Badge, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
         else if (p.PathKey is not null)
             icon = new PathIcon

@@ -12,6 +12,7 @@ using Windex.Core;
 using Windex.Services;
 using Windex.Shell;
 using Windex.Surfaces;
+using Windex.Terminal;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace Windex.Settings;
@@ -79,7 +80,11 @@ public static class SettingsPages
     private static void Appearance(Builder b)
     {
         b.Section("Theme");
-        b.Card("App theme", "Light and dark follow Windows unless you choose one here.", "\uE771",
+        var themeLabels = new[] { "Rex Default (Dusk / Dawn)" }.Concat(OmarchyThemes.All.Select(t => $"{t.Name} ({(t.IsDark ? "Dark" : "Light")})")).ToArray();
+        var themeValues = new[] { "default" }.Concat(OmarchyThemes.All.Select(t => t.Id)).ToArray();
+        b.Card("Color theme", "Terminal palette and workspace surface colors. Also available from the Command Palette (Ctrl+Shift+P → Color theme).", "\uE790",
+            Combo(themeLabels, themeValues, S.ColorTheme, v => S.Update("theme", s => s.ColorTheme = v)));
+        b.Card("App theme", "Light and dark follow Windows unless you choose one here (used when Color theme is Rex Default).", "\uE771",
             Combo(["Use system setting", "Light", "Dark"], ["system", "light", "dark"], S.Theme, v => S.Update("theme", s => s.Theme = v)));
 
         string effective = WindowMaterial.Effective(S);
@@ -139,6 +144,8 @@ public static class SettingsPages
         side.SelectedIndex = S.SidebarPosition == "right" ? 1 : 0;
         side.SelectionChanged += (_, _) => S.Update("sidebar", s => s.SidebarPosition = side.SelectedIndex == 1 ? "right" : "left");
         b.Card("Sidebar position", "Left is the Windows convention; Right matches Rex on Mac.", "\uE90C", side);
+        b.Card("Zen mode", "Edge-to-edge terminal with the tab bar, sidebar, pane headers and card borders hidden (Ctrl+Alt+/).", "\uE740",
+            Toggle(S.ZenMode, v => S.Update("zen", s => s.ZenMode = v)));
         b.Card("Animations", "Chrome motion only; terminal content never animates. Natural is half again as slow as Snappy. Windows' Animation effects setting turns them off too.", "\uE916",
             Combo(["Snappy", "Natural", "Off"], ["snappy", "natural", "off"], S.Animations, v => S.Update("panes", s => s.Animations = v)));
     }
@@ -195,6 +202,8 @@ public static class SettingsPages
         b.Add(filter, "Filter shortcuts", null);
         b.Card("Use Ctrl+K for the session switcher", "Programs in the terminal will no longer receive Ctrl+K.", "\uE8AB",
             Toggle(S.CtrlKSwitcher, v => S.Update("shortcuts", s => s.CtrlKSwitcher = v)));
+        b.Card("Zellij keybindings (Ctrl+Space prefix)", "Shift+Left/Right & Alt+Shift+H/L switch tabs; Ctrl+Space enters prefix mode (h/j/k/l, %/\", t/n/p/1-9, </>, ,, x, z, o, r resize, [ scroll, s session).", "\uE765",
+            Toggle(S.ZellijKeybinds, v => S.Update("shortcuts", s => s.ZellijKeybinds = v)));
         b.Note("Shortcuts follow Windows Terminal conventions. Keys the app doesn't use reach the program in the focused pane.");
         var list = new StackPanel { Spacing = 4 };
         b.Add(list, "Shortcuts", null);

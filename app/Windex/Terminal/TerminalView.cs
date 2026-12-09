@@ -287,6 +287,13 @@ public sealed partial class TerminalView : UserControl, IDisposable
 
     public void ScrollToBottom() => Core?.Scroll(Pane, RexScrollOp.Bottom, 0);
 
+    public void ScrollViewport(RexScrollOp op, long value)
+    {
+        if (Core is not { } core || Pane == 0) return;
+        core.Scroll(Pane, op, value);
+        _scrollBar.Flash();
+    }
+
     private void ScrollToBottomIfScrolled()
     {
         if (_frame.Valid && _frame.ViewportTop + (ulong)_frame.Rows < _frame.TotalRows) ScrollToBottom();

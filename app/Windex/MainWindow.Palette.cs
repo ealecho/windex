@@ -11,6 +11,7 @@ using Windex.Core;
 using Windex.Services;
 using Windex.Shell;
 using Windex.Surfaces;
+using Windex.Terminal;
 
 namespace Windex;
 
@@ -45,7 +46,7 @@ public sealed partial class MainWindow : IPaletteSource
         else
         {
             PalettePopup.HorizontalOffset = Math.Max(16, (Root.ActualWidth - width) / 2);
-            PalettePopup.VerticalOffset = 56;
+            PalettePopup.VerticalOffset = _settings.ZenMode || _fullScreen ? 20 : 56;
         }
 
         var surface = (Border)_palette.Content;
@@ -70,8 +71,12 @@ public sealed partial class MainWindow : IPaletteSource
 
     // ------------------------------------------------------------------ rows (IPaletteSource)
 
-    public IReadOnlyList<PaletteGroup> Build(PaletteMode mode, string query) =>
-        mode == PaletteMode.Switcher ? SwitcherRows(query) : CommandRows(query);
+    public IReadOnlyList<PaletteGroup> Build(PaletteMode mode, string query) => mode switch
+    {
+        PaletteMode.Switcher => SwitcherRows(query),
+        PaletteMode.Themes => ThemeRows(query),
+        _ => CommandRows(query),
+    };
 
     private IReadOnlyList<PaletteGroup> SwitcherRows(string query)
     {
@@ -201,6 +206,8 @@ public sealed partial class MainWindow : IPaletteSource
             new("View", null,
             [
                 Cmd("Toggle sidebar", "\uE90C", "toggle-sidebar"),
+                Cmd(_settings.ZenMode ? "Exit zen mode" : "Zen mode", _settings.ZenMode ? "\uE73F" : "\uE740", "zen-mode"),
+                Cmd("Color theme…", "\uE790", "color-theme", chevron: true),
                 Cmd("Activity", "\uEA8F", "activity"),
                 Cmd("Full screen", "\uE740", "fullscreen"),
             ]),
@@ -213,6 +220,42 @@ public sealed partial class MainWindow : IPaletteSource
         };
         if (query.Length == 0) return groups;
         return groups.Select(g => g with { Items = g.Items.Where(i => RexPalette.Matches(i.Label, query) || RexPalette.Matches(g.Header + " " + i.Label, query)).ToList() }).ToList();
+    }
+
+    private IReadOnlyList<PaletteGroup> ThemeRows(string query)
+    {
+        string current = _settings.ColorTheme;
+        PaletteItem Make(string id, string label, string secondary, Windows.UI.Color[] swatch) =>
+            new(label, () => _settings.Update("theme", s => s.ColorTheme = id))
+            {
+                Secondary = secondary,
+                Swatch = swatch,
+                Current = string.Equals(current, id, StringComparison.OrdinalIgnoreCase),
+            };
+
+        var defaultItems = new List<PaletteItem>
+        {
+            Make("default", "Rex Default", "Follows App theme (Dusk / Dawn)",
+                [TerminalTheme.RexDusk.Background, TerminalTheme.RexDusk.Cursor, TerminalTheme.RexDawn.Background]),
+        };
+        var darkItems = OmarchyThemes.All.Where(t => t.IsDark)
+            .Select(t => Make(t.Id, t.Name, "Dark", [t.Background, t.Foreground, t.Accent ?? t.Cursor])).ToList();
+        var lightItems = OmarchyThemes.All.Where(t => !t.IsDark)
+            .Select(t => Make(t.Id, t.Name, "Light", [t.Background, t.Foreground, t.Accent ?? t.Cursor])).ToList();
+
+        var groups = new List<PaletteGroup>
+        {
+            new("Default", null, defaultItems),
+            new("Omarchy — Dark", null, darkItems),
+            new("Omarchy — Light", null, lightItems),
+        };
+        if (query.Length == 0) return groups;
+        return groups.Select(g => g with
+        {
+            Items = g.Items.Where(i => RexPalette.Matches(i.Label, query)
+                                       || (i.Secondary is { } sec && RexPalette.Matches(sec, query))
+                                       || RexPalette.Matches(g.Header + " " + i.Label, query)).ToList(),
+        }).ToList();
     }
 
     // ------------------------------------------------------------------ activity flyout (§9.8)

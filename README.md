@@ -20,6 +20,9 @@ Fluent bits, and it was a good excuse to dig into how the Rex protocol actually 
 > and it's going to get way more love than this. Otherwise, feel free to use Windex, fork it, and
 > add your own features.
 
+> [!NOTE]
+> **Fork additions (`ealecho/windex`):** This fork adds Zellij-style modal keybindings (`Ctrl+Space` prefix), an edge-to-edge Zen mode (`Ctrl+Alt+/`), and all 24 Omarchy (`quattro`) color themes, plus fixes for WinUI 3 title bar restore and `WM_CHAR` input leakage bugs. See [docs/fork-notes.md](docs/fork-notes.md) for full details.
+
 <p align="center">
   <img src="docs/media/hero.gif" alt="Switching tabs, splitting and zooming panes, and moving between sessions on different servers">
 </p>
