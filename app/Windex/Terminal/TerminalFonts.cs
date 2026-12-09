@@ -1,10 +1,11 @@
 // The terminal's font stack at one size and scale: cell metrics in whole device pixels and a
 // cache that resolves each grapheme cluster to something the renderer can pin to its cell.
 //
-// Resolution order (docs/design.md §7.2): the primary family (Cascadia Mono, else Consolas) →
-// Cascadia Mono/Code NF when installed → the bundled Symbols Nerd Font → Segoe UI Symbol →
-// Segoe UI Emoji (colour) → DirectWrite's system fallback. Box drawing, block elements and
-// Powerline separators never come from a font: they are sprites (TerminalSprites).
+// Resolution order (docs/design.md §7.2): OpenMono Nerd for PUA icon glyphs (when installed) →
+// the primary family (Cascadia Mono, else Consolas) → Cascadia Mono/Code NF when installed →
+// the bundled Symbols Nerd Font → Segoe UI Symbol → Segoe UI Emoji (colour) → DirectWrite's
+// system fallback. Box drawing, block elements and Powerline separators never come from a font:
+// they are sprites (TerminalSprites).
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.Graphics.Canvas;
@@ -70,6 +71,7 @@ internal sealed class TerminalFonts
     public List<ColorGlyph> Colors { get; } = new();
 
     private readonly CanvasFontFace[] _fallbackFaces;
+    private readonly CanvasFontFace? _iconFace;
     private readonly CanvasFontFace? _symbolFace;
     private readonly CanvasFontFace? _emojiFace;
     private readonly GlyphEntry[][] _ascii = new GlyphEntry[4][];
@@ -119,6 +121,10 @@ internal sealed class TerminalFonts
         LightLine = Math.Max(1, (int)MathF.Round(scale));
 
         var fallbacks = new List<CanvasFontFace>();
+        _iconFace = Find(system, "OpenMono Nerd", 400, FontStyle.Normal)
+            ?? LoadFontFile(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Windows", "Fonts", "OpenMonoNerd-Regular.ttf"))
+            ?? LoadFontFile(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "OpenMonoNerd-Regular.ttf"));
+        if (_iconFace is not null) fallbacks.Add(_iconFace);
         foreach (var nf in new[] { "Cascadia Mono NF", "Cascadia Code NF" })
             if (!string.Equals(nf, primary, StringComparison.OrdinalIgnoreCase) && Find(system, nf, 400, FontStyle.Normal) is { } f)
                 fallbacks.Add(f);
@@ -144,9 +150,11 @@ internal sealed class TerminalFonts
         return null;
     }
 
-    private static CanvasFontFace? LoadBundledSymbols()
+    private static CanvasFontFace? LoadBundledSymbols() =>
+        LoadFontFile(Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "SymbolsNerdFont-Regular.ttf"));
+
+    private static CanvasFontFace? LoadFontFile(string path)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "SymbolsNerdFont-Regular.ttf");
         if (!File.Exists(path)) return null;
         try
         {
@@ -229,6 +237,9 @@ internal sealed class TerminalFonts
         int span = wide ? 2 : 1;
         if (wide && PrefersEmoji(cp) && _emojiFace?.HasCharacter((uint)cp) == true)
             return ResolveCluster(char.ConvertFromUtf32(cp), style, wide);
+
+        if (IsPrivateUse(cp) && _iconFace?.HasCharacter((uint)cp) == true)
+            return PlaceGlyph(_iconFace, -1, cp, span, pinLeft: true, nextBlank);
 
         var primary = Slots[style].Face;
         if (primary.HasCharacter((uint)cp))

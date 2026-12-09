@@ -48,6 +48,10 @@ Ported all 24 themes from [omacom/omarchy (`quattro/themes`)](https://github.com
 * **Focus pane on mouse hover:** Moving the mouse pointer over another split focuses it automatically (guarded against active mouse button drags, dialogs, Command Palette, modal key modes, and inline text inputs). Toggleable under **Settings → Appearance → Panes → Focus pane on mouse hover** (`focus_follows_mouse` in `settings.json`, on by default) or from the Command Palette.
 * **Copy on select:** Enabled by default (`copy_on_select` in `settings.json`), toggleable from both **Settings → Terminal → Clipboard** and the Command Palette, and fixed `TerminalView.EndPointerGesture()` so selections finished via pointer-capture loss also copy cleanly.
 
+### 5. OpenMono Nerd for Terminal Icon Glyphs
+
+* Uses **OpenMono Nerd** (`OpenMonoNerd-Regular.ttf`, checked via DirectWrite system fonts and `%LOCALAPPDATA%\Microsoft\Windows\Fonts`) as the primary font for Private Use Area Nerd Font icon glyphs in the terminal instead of `Symbols Nerd Font` (keeping `Cascadia Mono/Code NF` and the bundled `SymbolsNerdFont-Regular.ttf` as fallbacks if OpenMono Nerd is not installed).
+
 ---
 
 ## Bugs Found & Fixed
